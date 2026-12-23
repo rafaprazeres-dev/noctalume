@@ -30,6 +30,14 @@ body{margin:0;background:radial-gradient(ellipse at 50% 0%,#0f3341 0%,var(--bg) 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <style>body{margin:0}.shell{margin:8px auto!important}</style>
+<style>
+/* Embedded in another page (?embed=1): only the game. The host page provides the frame and the buttons. */
+html.embed,html.embed body{margin:0;background:#061a22;overflow:hidden}
+html.embed header,html.embed .foot,html.embed .bar{display:none}
+html.embed .shell{margin:0!important;max-width:none;padding:0;border:0;border-radius:0;box-shadow:none;background:#061a22}
+html.embed canvas{border-radius:0}
+@media (hover:hover) and (pointer:fine){html.embed .pad{display:none}}
+</style>
 </head>
 <body>
 <style>
@@ -111,6 +119,7 @@ body.noscroll{overflow:hidden}
 const W=400,H=240,T=16,ROWS=15;
 /* Render scale: the canvas is drawn at the size it is actually shown on screen, times the pixel density,
    so it stays sharp in any frame and in fullscreen. It follows resizes, and steps down on slow devices. */
+if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed');
 const cv=document.getElementById('game'),cx=cv.getContext('2d');
 let sCap=matchMedia('(pointer:coarse)').matches?4:6;
 const wantScale=()=>{const w=cv.getBoundingClientRect().width||800;return Math.max(2,Math.min(sCap,Math.ceil(w*(window.devicePixelRatio||1)/W)))};
@@ -1467,14 +1476,16 @@ function draw(){
 }
 
 let last=performance.now(),acc=0;
-/* If the device can't keep up at this resolution, step the render scale down (never below 2). */
+/* If drawing one frame takes too long at this resolution, step the render scale down (never below 2).
+   It measures the draw time, not the frame rate, because browsers slow the frame rate on purpose
+   (battery saver, embedded frames) on fast machines too. */
 const perf={dts:[],done:false};
 function checkPerf(dt){if(perf.done||state!=='play'||document.hidden)return;perf.dts.push(dt);if(perf.dts.length<90)return;
   const m=perf.dts.slice().sort((a,b)=>a-b)[45];perf.dts=[];
-  if(m>21&&S>2){sCap=S-1;setScale()}else perf.done=true}
+  if(m>12&&S>2){sCap=S-1;setScale()}else perf.done=true}
 function setScale(){const s=wantScale();if(s===S)return;S=s;cv.width=W*S;cv.height=H*S;for(const k in THEMES)delete THEMES[k]._L}
 if(window.ResizeObserver)new ResizeObserver(()=>setScale()).observe(cv);addEventListener('resize',setScale);
-function loop(t){checkPerf(t-last);acc+=Math.min(100,t-last);last=t;while(acc>=1000/60){step();acc-=1000/60}musicTick();draw();requestAnimationFrame(loop)}
+function loop(t){acc+=Math.min(100,t-last);last=t;while(acc>=1000/60){step();acc-=1000/60}musicTick();const d0=performance.now();draw();checkPerf(performance.now()-d0);requestAnimationFrame(loop)}
 function start(d){
   loadSave();
   if(d&&d.save&&Array.isArray(d.save.best))save=d.save;normSave();
