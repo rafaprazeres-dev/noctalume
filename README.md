@@ -56,3 +56,7 @@ Then open http://localhost:8000.
 ## Credits
 
 Design and direction by [Rafael Prazeres](https://www.rafaelprazeres.com). Code, art and music by Claude.
+
+## License
+
+All rights reserved. You can read the code and play the game, but please ask before reusing any of it. See [LICENSE](LICENSE). The fonts are under the SIL Open Font License.
