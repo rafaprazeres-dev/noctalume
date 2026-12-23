@@ -1,0 +1,16 @@
+{
+  "name": "Noctalume — The Glowing Forest",
+  "short_name": "Noctalume",
+  "description": "A 2D platformer about three glowing siblings.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#061a22",
+  "theme_color": "#061a22",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
