@@ -108,8 +108,13 @@ body.noscroll{overflow:hidden}
 
 <script>
 {
-const W=400,H=240,T=16,ROWS=15,S=2;
-const cv=document.getElementById('game'),cx=cv.getContext('2d');
+const W=400,H=240,T=16,ROWS=15;
+/* Render scale: match the largest size the canvas can be shown at (fullscreen included), times the
+   screen's pixel density, so the game stays sharp on big and high-density screens. Capped for speed. */
+let S=(()=>{const d=window.devicePixelRatio||1,sw=screen.width||innerWidth,sh=screen.height||innerHeight;
+  const big=Math.min(Math.max(sw,sh),Math.min(sw,sh)*5/3)*d;const cap=matchMedia('(pointer:coarse)').matches?3:4;
+  return Math.max(2,Math.min(cap,Math.ceil(big/W)))})();
+const cv=document.getElementById('game'),cx=cv.getContext('2d');cv.width=W*S;cv.height=H*S;
 const SOLID=new Set(['#','B','G','U','S','=','L','J','C','M']);
 const CHARS={
   pipo:{name:'Pipo',spd:2,run:3.1,jump:6.9,power:'Giro de cauda',desc:'derruba inimigos e freia a queda',cd:45,col:'#ffb066'},
@@ -1462,7 +1467,12 @@ function draw(){
 }
 
 let last=performance.now(),acc=0;
-function loop(t){acc+=Math.min(100,t-last);last=t;while(acc>=1000/60){step();acc-=1000/60}musicTick();draw();requestAnimationFrame(loop)}
+/* If the device can't keep up at this resolution, step the render scale down (never below 2). */
+const perf={dts:[],done:false};
+function checkPerf(dt){if(perf.done||state!=='play'||document.hidden)return;perf.dts.push(dt);if(perf.dts.length<90)return;
+  const m=perf.dts.slice().sort((a,b)=>a-b)[45];perf.dts=[];
+  if(m>21&&S>2){S--;cv.width=W*S;cv.height=H*S;for(const k in THEMES)delete THEMES[k]._L}else perf.done=true}
+function loop(t){checkPerf(t-last);acc+=Math.min(100,t-last);last=t;while(acc>=1000/60){step();acc-=1000/60}musicTick();draw();requestAnimationFrame(loop)}
 function start(d){
   loadSave();
   if(d&&d.save&&Array.isArray(d.save.best))save=d.save;normSave();
