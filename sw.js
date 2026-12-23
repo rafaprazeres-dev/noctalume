@@ -1,4 +1,4 @@
-const CACHE='noctalume-v4';
+const CACHE='noctalume-v5';
 const FILES=['./','./index.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/maskable-512.png','./icons/apple-touch-icon.png',
 './fonts/fredoka-latin-500-normal.woff2','./fonts/fredoka-latin-600-normal.woff2','./fonts/marcellus-latin-400-normal.woff2',
 './fonts/quicksand-latin-500-normal.woff2','./fonts/quicksand-latin-600-normal.woff2','./fonts/quicksand-latin-700-normal.woff2'];

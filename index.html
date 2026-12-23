@@ -489,19 +489,37 @@ function usePower(){
 /* entrada */
 const keys={left:0,right:0,jump:0,run:0,power:0,attack:0},pressed={};
 const KEYMAP={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'jump',ArrowUp:'jump',KeyW:'jump',KeyZ:'jump',ShiftLeft:'run',ShiftRight:'run',KeyX:'attack',KeyK:'attack',KeyC:'power',KeyJ:'power',KeyE:'power',Escape:'back',Backspace:'back'};
+/* Input: every key and every finger is a separate "source" that holds one action. An action is down
+   while any source holds it, so releasing one of two keys (→ and D), or one of two fingers, never
+   leaves it stuck or cuts it short. Sources are dropped whenever their release could be lost. */
+const held=new Map();
+function syncKeys(){const on={};for(const k of held.values())on[k]=1;for(const k in keys){const v=on[k]?1:0;if(v&&!keys[k])pressed[k]=true;keys[k]=v}}
+function hold(src,k){if(held.get(src)===k)return;held.set(src,k);initAudio();syncKeys()}
+function drop(src){if(held.delete(src))syncKeys()}
+function dropAll(prefix){let ch=false;for(const s of[...held.keys()])if(!prefix||s.startsWith(prefix)){held.delete(s);ch=true}if(ch)syncKeys()}
 function press(k){if(!keys[k])pressed[k]=true;keys[k]=1;initAudio()}
-addEventListener('keydown',e=>{const k=KEYMAP[e.code];if(!k)return;e.preventDefault();press(k)});
-addEventListener('keyup',e=>{const k=KEYMAP[e.code];if(k)keys[k]=0});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+addEventListener('keydown',e=>{if(e.key==='Meta'){dropAll('key:');return}const k=KEYMAP[e.code];if(!k)return;e.preventDefault();hold('key:'+e.code,k)});
+addEventListener('keyup',e=>{if(e.key==='Meta'){dropAll('key:');return}drop('key:'+e.code)});
+addEventListener('blur',()=>dropAll());
+addEventListener('pagehide',()=>dropAll());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)dropAll()});
+addEventListener('pointerup',e=>drop('ptr:'+e.pointerId),true);
+addEventListener('pointercancel',e=>drop('ptr:'+e.pointerId),true);
+addEventListener('touchend',e=>{if(!e.touches.length)dropAll('ptr:')},true);
+addEventListener('touchcancel',e=>{if(!e.touches.length)dropAll('ptr:')},true);
+addEventListener('touchend',e=>{if(!e.touches.length)document.querySelectorAll('[data-k].on').forEach(b=>b.classList.remove('on'))},true);
 let usedTouch=false;addEventListener('pointerdown',e=>{if(e.pointerType==='touch')usedTouch=true},{capture:true});
 function buzz(ms){if(usedTouch&&navigator.vibrate)try{navigator.vibrate(ms)}catch(_){}}
-{const dpad=document.getElementById('dpad'),bl=document.getElementById('bl'),br=document.getElementById('br');let dp=null;
-  if(dpad){const set=x=>{const r=dpad.getBoundingClientRect(),L=x<r.left+r.width/2;
-      if(L){if(!keys.left)press('left');keys.right=0}else{if(!keys.right)press('right');keys.left=0}bl.classList.toggle('on',L);br.classList.toggle('on',!L)};
-    dpad.addEventListener('pointerdown',e=>{e.preventDefault();dp=e.pointerId;try{dpad.setPointerCapture(e.pointerId)}catch(_){}set(e.clientX)});
-    dpad.addEventListener('pointermove',e=>{if(e.pointerId===dp)set(e.clientX)});
-    const up=e=>{if(e.pointerId!==dp)return;dp=null;keys.left=0;keys.right=0;bl.classList.remove('on');br.classList.remove('on')};
-    ['pointerup','pointercancel','lostpointercapture'].forEach(t=>dpad.addEventListener(t,up));dpad.addEventListener('contextmenu',e=>e.preventDefault())}}
+{const dpad=document.getElementById('dpad'),bl=document.getElementById('bl'),br=document.getElementById('br');
+  if(dpad){const mine=new Set();
+    const show=()=>{bl.classList.toggle('on',!!keys.left);br.classList.toggle('on',!!keys.right)};
+    const set=e=>{const r=dpad.getBoundingClientRect();hold('ptr:'+e.pointerId,e.clientX<r.left+r.width/2?'left':'right');show()};
+    dpad.addEventListener('pointerdown',e=>{e.preventDefault();mine.add(e.pointerId);try{dpad.setPointerCapture(e.pointerId)}catch(_){}set(e)});
+    dpad.addEventListener('pointermove',e=>{if(mine.has(e.pointerId)&&e.buttons!==0)set(e)});
+    const up=e=>{mine.delete(e.pointerId);drop('ptr:'+e.pointerId);show()};
+    ['pointerup','pointercancel','lostpointercapture'].forEach(t=>dpad.addEventListener(t,up));
+    addEventListener('touchend',show,true);addEventListener('blur',show);
+    dpad.addEventListener('contextmenu',e=>e.preventDefault())}}
 {const shell=document.querySelector('.shell'),fb=document.getElementById('full'),xb=document.getElementById('exitfull');
   const enter=async()=>{shell.classList.add('full');document.body.classList.add('noscroll');initAudio();
     try{if(shell.requestFullscreen)await shell.requestFullscreen({navigationUI:'hide'});else if(shell.webkitRequestFullscreen)shell.webkitRequestFullscreen()}catch(_){}
@@ -514,8 +532,8 @@ function buzz(ms){if(usedTouch&&navigator.vibrate)try{navigator.vibrate(ms)}catc
   addEventListener('keydown',e=>{if(e.code==='KeyF'){shell.classList.contains('full')?exit():enter()}})}
 document.querySelectorAll('[data-k]').forEach(b=>{
   const k=b.dataset.k;
-  b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}press(k);b.classList.add('on')});
-  const up=()=>{keys[k]=0;b.classList.remove('on')};
+  b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}hold('ptr:'+e.pointerId,k);b.classList.add('on')});
+  const up=e=>{drop('ptr:'+e.pointerId);b.classList.remove('on')};
   ['pointerup','pointercancel','lostpointercapture'].forEach(t=>b.addEventListener(t,up));
   b.addEventListener('contextmenu',e=>e.preventDefault());
 });
