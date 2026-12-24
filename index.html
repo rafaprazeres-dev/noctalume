@@ -537,6 +537,11 @@ function buzz(ms){if(usedTouch&&navigator.vibrate)try{navigator.vibrate(ms)}catc
   const fc=()=>{if(!document.fullscreenElement&&!document.webkitFullscreenElement&&shell.classList.contains('full'))exit()};
   document.addEventListener('fullscreenchange',fc);document.addEventListener('webkitfullscreenchange',fc);
   addEventListener('keydown',e=>{if(e.code==='KeyF'){shell.classList.contains('full')?exit():enter()}})}
+/* iOS starts a text selection on a long press unless the touch itself is cancelled. */
+{const shell=document.querySelector('.shell');if(shell){
+  shell.querySelectorAll('.pad,canvas').forEach(el=>el.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault()},{passive:false}));
+  ['selectstart','contextmenu'].forEach(t=>shell.addEventListener(t,e=>e.preventDefault()));
+  shell.addEventListener('touchend',()=>{const s=getSelection&&getSelection();if(s&&s.rangeCount)s.removeAllRanges()},true)}}
 document.querySelectorAll('[data-k]').forEach(b=>{
   const k=b.dataset.k;
   b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}hold('ptr:'+e.pointerId,k);b.classList.add('on')});
