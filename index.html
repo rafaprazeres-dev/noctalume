@@ -552,7 +552,10 @@ cv.addEventListener('pointerdown',e=>{
   else if(state==='map'){
     if(ly<34&&lx<90){state='select';sfx.pick();return}
     if(ly<40&&lx>W-100){openGear();return}
-    const i=NODES.findIndex(n=>Math.hypot(n.x-lx,n.y-ly)<24);if(i<0||i>save.unlocked)return;
+    const ch=chapOf(mapSel),[c0,c1]=CHAP[ch];
+    if(ch===0&&save.unlocked>=5&&lx>W-40&&ly>86&&ly<132){mapSel=5;TH=THEMES[LEVELS[5].theme];sfx.pick();return}
+    if(ch===1&&lx<40&&ly>86&&ly<132){mapSel=4;TH=THEMES[LEVELS[4].theme];sfx.pick();return}
+    let i=-1;for(let j=c0;j<c1;j++)if(Math.hypot(NODES[j].x-lx,NODES[j].y-ly)<24)i=j;if(i<0||i>save.unlocked)return;
     if(i===mapSel)startLevel(i);else{mapSel=i;sfx.pick()}
   }
   else if(state==='over'||state==='win'){const en=LEVELS[lvl].ending;if(state==='win'&&en&&!seenStory(en))startStory(en);else toMap()}
@@ -791,6 +794,7 @@ function step(){
     const prev=mapSel;
     if(pressed.left)mapSel=Math.max(0,mapSel-1);
     if(pressed.right)mapSel=Math.min(save.unlocked,mapSel+1);
+    if(LEVELS[mapSel]&&TH!==THEMES[LEVELS[mapSel].theme])TH=THEMES[LEVELS[mapSel].theme];
     if(mapSel!==prev){sfx.pick();TH=THEMES[LEVELS[mapSel].theme]}
     if(pressed.jump)startLevel(mapSel);
     else if(pressed.power)openGear();
@@ -1352,7 +1356,8 @@ function mapScreen(){
   {const ox=W-10-txtW(String(save.wallet),9)-7;light(GL.cyan,ox,30,7,0.8);ell(ox,30,2.2,2.2,'#effeff')}txt(String(save.wallet),W-10,25,'#e8fbff',9,700,'right');
   const [c0,c1]=CHAP[chapOf(mapSel)];
   cx.textAlign='center';cx.textBaseline='top';cx.font='400 11px Marcellus, serif';cx.fillStyle='#c9e6ee';cx.fillText(tr(chapOf(mapSel)?'Capítulo 2 · Montanhas Cinzentas':'Capítulo 1 · A Floresta Acesa'),W/2,44);cx.textAlign='left';
-  if(chapOf(mapSel)===0&&save.unlocked>=5)txt('›',W-14,100,'#ffd2a0',16,700);if(chapOf(mapSel)===1)txt('‹',10,100,'#ffd2a0',16,700);
+  {const arrow=(x,ch,dir)=>{const p=0.6+0.4*Math.sin(frame*0.1);light(GL.warm,x,108,16,p*0.7);cx.fillStyle='rgba(6,20,26,0.7)';cx.beginPath();cx.arc(x,108,11,0,7);cx.fill();cx.strokeStyle='#ffd2a0';cx.lineWidth=1.2;cx.stroke();txt(dir,x,99,'#ffd2a0',14,700,'center');txt((LANG==='en'?'Ch. ':'Cap. ')+ch,x,122,'#ffd2a0',7,700,'center')};
+    if(chapOf(mapSel)===0&&save.unlocked>=5)arrow(W-20,2,'›');if(chapOf(mapSel)===1)arrow(20,1,'‹')}
   for(let i=c0;i<c1-1;i++){
     const a=NODES[i],b=NODES[i+1],open=i+1<=save.unlocked,mx=(a.x+b.x)/2,my=Math.min(a.y,b.y)-26;
     cx.strokeStyle=open?'rgba(200,250,255,0.85)':'rgba(120,150,160,0.35)';cx.lineWidth=2;cx.setLineDash([1.5,6]);cx.lineCap='round';
