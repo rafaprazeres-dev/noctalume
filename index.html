@@ -132,6 +132,8 @@ const CHARS={
 };
 const ORDER=['pipo','nox','faisca'];
 let sel=0,lvl=0,mapSel=0,COLS=220,flagX=0,cpX=100,banner=0;
+const freshSave=()=>({unlocked:0,best:[0,0,0,0,0,0,0,0,0],done:[false,false,false,false,false,false,false,false,false],owned:[],gear:{weapon:null,armor:null,amulet:null},wallet:0});
+let title={sel:0,confirm:false,csel:0};
 let save={unlocked:0,best:[0,0,0,0,0,0,0,0,0],done:[false,false,false,false,false,false,false,false,false],owned:[],gear:{weapon:null,armor:null,amulet:null}};
 let gearOverride=null,bwaves=[],windOn=false,shots=[],bshots=[],boss=null,shake=0,gearSel=0,gmsgText='',gmsgT=0;
 const ITEMS=[
@@ -179,6 +181,11 @@ const EN={
 'A Mãe da Mancha caiu':'The Blight Mother has fallen','As montanhas respiram de novo!  +# orbes':'The mountains can breathe again!  +# orbs',
 'Os poderes dos irmãos recarregam mais rápido  ·  +# orbes':'The siblings\u2019 powers recharge faster  ·  +# orbs',
 'Nova fase liberada · Pular para o mapa':'New level unlocked · Jump for the map',
+'Continuar':'Continue','Novo jogo':'New game','Começar um jogo novo?':'Start a new game?',
+'Seu progresso, seus orbes e seus itens serão apagados.':'Your progress, orbs and items will be erased.',
+'Cancelar':'Cancel','Apagar e começar':'Erase and start',
+'← → escolher  ·  Pular: confirmar':'← → choose  ·  Jump: confirm','← → escolher  ·  Pular: confirmar  ·  Atacar: voltar':'← → choose  ·  Jump: confirm  ·  Attack: back',
+'# de # fases concluídas':'# of # levels cleared','Começar do início, sem progresso':'Start from the beginning, with no progress',
 'Na Floresta de Noctalume, a noite nunca foi escura. Runas antigas, guardadas em santuários, mantinham tudo aceso.':'In the Forest of Noctalume, night was never dark. Ancient Runes, kept in shrines, made everything glow.',
 'Até que a Mancha chegou: uma gosma sombria e fedorenta que apaga a luz e transforma as criaturas em Assombros.':'Until the Blight arrived: a dark, stinky goo that eats the light and turns creatures into Haunts.',
 'Na Vila Lume vivem três irmãos. Pipo, o mais velho e corajoso. Nox, o observador. E Faísca, a caçula elétrica.':'Three siblings live in Lume Village. Pipo, the oldest and bravest. Nox, the watchful one. And Faísca, the electric little sister.',
@@ -544,6 +551,9 @@ const GX=150,GL0=40,GLH=21;
 cv.addEventListener('pointerdown',e=>{
   initAudio();const r=cv.getBoundingClientRect(),lx=(e.clientX-r.left)/r.width*W,ly=(e.clientY-r.top)/r.height*H;
   if(state==='story'||state==='talk'){if(ly<26&&lx>W-110)pressed.attack=true;else pressed.tap=true;return}
+  if(state==='title'){const hit=(x,y,w,h)=>lx>x-w/2&&lx<x+w/2&&ly>y&&ly<y+h;
+    if(title.confirm){if(hit(W/2-62,150,112,24)){title.confirm=false;sfx.pick()}else if(hit(W/2+62,150,112,24))newGame();return}
+    if(hit(W/2,112,210,34)){state='select';sfx.pick()}else if(hit(W/2,152,210,26)){title.confirm=true;title.csel=0;sfx.pick()}return}
   if(state==='select'){const i=[0,1,2].find(i=>Math.abs(lx-slotX(i))<52);if(i===undefined)return;if(i===sel)toMap();else{sel=i;sfx.pick()}}
   else if(state==='gear'){
     if(ly<30&&lx<80){state='map';sfx.pick();return}
@@ -574,6 +584,8 @@ function endTalk(){save.seenTalk[talk.lv]=true;writeSave();talk=null;state='play
 function toMap(){if(!save.seenIntro&&state!=='story'){startStory('intro');return}state='map';TH=THEMES[LEVELS[mapSel].theme];camX=0;sfx.pick()}
 
 /* progresso */
+const hasProgress=()=>!!(save.seenIntro||save.unlocked>0||save.done.some(Boolean)||(save.owned&&save.owned.length)||save.wallet>0);
+function newGame(){save=freshSave();normSave();writeSave();mapSel=0;lvl=0;title={sel:0,confirm:false,csel:0};state='select';sfx.pick()}
 function loadSave(){try{const s=JSON.parse(localStorage.getItem('noctalume-save'));if(s&&Array.isArray(s.best))save=Object.assign(save,s)}catch(_){}normSave()}
 function writeSave(){try{localStorage.setItem('noctalume-save',JSON.stringify(save))}catch(_){}}
 
@@ -682,7 +694,7 @@ function schedStep(tr,i,t,sp){
   const mm=tr.mel[i%tr.mel.length];if(mm)INST[tr.melInst](mm,t,sp*(tr.melLen||1.8),tr.melV);
 }
 function musicTick(){
-  const want=(state==='select'||state==='map'||state==='gear'||state==='story')?'menu':(state==='play'||state==='dying'||state==='talk')?(LEVELS[lvl].boss?(LEVELS[lvl].music||'boss'):LEVELS[lvl].theme):null;
+  const want=(state==='title'||state==='select'||state==='map'||state==='gear'||state==='story')?'menu':(state==='play'||state==='dying'||state==='talk')?(LEVELS[lvl].boss?(LEVELS[lvl].music||'boss'):LEVELS[lvl].theme):null;
   setTrack(want);
   if(!ac||!bus)return;
   const target=!musicOn?0:state==='dying'?0.25:0.8;
@@ -781,6 +793,17 @@ function step(){
     o.t++;if(state==='story'){TH=THEMES[o.slides[o.i].theme];camX=o.i*180+o.t*0.35}
     if(pressed.attack||pressed.back||pressed.run){state==='story'?endStory():endTalk()}
     else if(pressed.jump||pressed.tap){if(o.t*0.9<txt0.length)o.t=999;else if(o.i+1<n){o.i++;o.t=0;sfx.pick()}else state==='story'?endStory():endTalk()}
+    clearPressed();return;
+  }
+  if(state==='title'){
+    if(title.confirm){
+      if(pressed.left||pressed.right||pressed.up||pressed.down){title.csel=1-title.csel;sfx.pick()}
+      if(pressed.attack||pressed.back||pressed.run){title.confirm=false;sfx.pick()}
+      else if(pressed.jump){if(title.csel===1)newGame();else{title.confirm=false;sfx.pick()}}
+    }else{
+      if(pressed.left||pressed.right||pressed.up||pressed.down){title.sel=1-title.sel;sfx.pick()}
+      if(pressed.jump){if(title.sel===0){state='select';sfx.pick()}else{title.confirm=true;title.csel=0;sfx.pick()}}
+    }
     clearPressed();return;
   }
   if(state==='select'){
@@ -1329,6 +1352,35 @@ function drawLogo(cxm,y,scale=1){
   cx.textAlign='left';cx.textBaseline='top';cx.fillStyle='#54919c';cx.fillText('noctalume',x0+sz+gap,y+4*scale+1.5);
   cx.fillStyle='#fff4e6';cx.fillText('noctalume',x0+sz+gap,y+4*scale);
 }
+function rrect(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()}
+function tButton(cxm,y,w,h,label,sub,on,warm){
+  const x=cxm-w/2,pulse=on?0.5+0.5*Math.sin(frame*0.08):0;
+  if(on)light(warm?GL.warm:GL.cyan,cxm,y+h/2,w*0.55,0.25+0.15*pulse);
+  rrect(x,y,w,h,h/2);cx.fillStyle=on?(warm?'rgba(255,176,102,0.92)':'rgba(140,245,255,0.16)'):'rgba(6,20,26,0.6)';cx.fill();
+  cx.lineWidth=1;cx.strokeStyle=on?(warm?'#ffd2a0':'rgba(160,245,255,0.8)'):'rgba(160,245,255,0.25)';cx.stroke();
+  const c=on?(warm?'#2a1606':'#f2fbff'):'#9fd3de';
+  if(sub){txt(label,cxm,y+5,c,11,700,'center');txt(sub,cxm,y+19,on?(warm?'#4a2a10':'#bfe9f0'):'#6f8f99',7.5,600,'center')}
+  else txt(label,cxm,y+h/2-6,c,11,700,'center');
+}
+function titleScreen(){
+  cx.fillStyle='rgba(3,14,20,0.6)';cx.fillRect(0,0,W,H);
+  drawLogo(W/2,34,1.45);
+  txt('the glowing forest',W/2,78,'#9fd3de',9,600,'center');
+  const doneN=save.done.filter(Boolean).length,chap=save.unlocked>=5?2:1;
+  const info=tr('Capítulo '+chap)+'  ·  '+tr(doneN+' de '+LEVELS.length+' fases concluídas')+'  ·  '+tr(save.wallet+' orbes');
+  tButton(W/2,112,210,34,'Continuar',info,!title.confirm&&title.sel===0,true);
+  tButton(W/2,152,210,26,'Novo jogo',null,!title.confirm&&title.sel===1,false);
+  if(!title.confirm)txt('← → escolher  ·  Pular: confirmar',W/2,214,'#ffd2a0',9,700,'center');
+  if(title.confirm){
+    cx.fillStyle='rgba(2,8,11,0.78)';cx.fillRect(0,0,W,H);
+    rrect(W/2-150,70,300,118,10);cx.fillStyle='rgba(8,28,36,0.96)';cx.fill();cx.strokeStyle='rgba(160,245,255,0.3)';cx.stroke();
+    cx.textAlign='center';cx.textBaseline='top';cx.font='400 18px Marcellus, serif';cx.fillStyle='#fff4e6';cx.fillText(tr('Começar um jogo novo?'),W/2,90);cx.textAlign='left';
+    txt('Seu progresso, seus orbes e seus itens serão apagados.',W/2,118,'#bfe9f0',9,600,'center');
+    tButton(W/2-62,150,112,24,'Cancelar',null,title.csel===0,false);
+    tButton(W/2+62,150,112,24,'Apagar e começar',null,title.csel===1,true);
+    txt('← → escolher  ·  Pular: confirmar  ·  Atacar: voltar',W/2,214,'#ffd2a0',9,700,'center');
+  }
+}
 function selectScreen(){
   cx.fillStyle='rgba(3,14,20,0.72)';cx.fillRect(0,0,W,H);
   drawLogo(W/2,8);cx.textAlign='center';cx.textBaseline='top';cx.font='400 18px Marcellus, serif';cx.fillStyle='#e8fbff';cx.fillText(tr('Escolha seu herói'),W/2,42);cx.textAlign='left';
@@ -1491,6 +1543,7 @@ function draw(){
   drawMotes(true);
   layer(layersFor(TH).fg,1.25);
   cx.drawImage(VIG,0,0,W,H);
+  if(state==='title'){titleScreen();return}
   if(state==='select'){selectScreen();return}
   if(state==='talk'){const ln=talk.lines[talk.i];textBox(ln.text,Math.floor(talk.t*0.9),ln.who,H-50);txt('Atacar: pular conversa',W-10,10,'#9fd3de',8,700,'right');return}
   hud();
@@ -1513,7 +1566,7 @@ function start(d){
   loadSave();
   if(d&&d.save&&Array.isArray(d.save.best))save=d.save;normSave();
   best=(d&&d.best)|0;sel=Math.min(2,Math.max(0,(d&&d.sel)|0));mapSel=Math.min(save.unlocked,(d&&d.mapSel)|0);
-  lvl=0;TH=THEMES.forest;build();resetPlayer();requestAnimationFrame(loop);
+  lvl=0;TH=THEMES.forest;build();resetPlayer();if(hasProgress())state='title';requestAnimationFrame(loop);
 }
 window.claude?.hot?.snapshot?.(()=>({best,sel,mapSel,save}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
