@@ -13,7 +13,8 @@ I designed and directed Noctalume: references, characters, levels, interface and
 Claude, by Anthropic, wrote all of the code, drew the art in code and composed the music in code.
 The whole game is one HTML file with no dependencies. Graphics are drawn on a canvas and the music is generated live with the Web Audio API.
 
-- 2 chapters, 9 levels and 2 bosses
+- 3 chapters, 13 levels and 3 bosses
+- Chapter 3 adds spitting plants, diving bats, spiked shell beetles and a dark level where you light lanterns to see
 - 3 playable heroes: Pipo, Nox and Faísca, each with their own power
 - The Backpack: 7 items with a live preview on the hero
 - A short story with dialogue between levels
@@ -25,6 +26,7 @@ The whole game is one HTML file with no dependencies. Graphics are drawn on a ca
 | | |
 |---|---|
 | ![Ash Trail](docs/media/level-ash-trail.webp) | ![The Blight Mother](docs/media/boss-blight-mother.webp) |
+| ![Lightless Wood](docs/media/level-lightless-wood.webp) | ![The Shadow Herald](docs/media/boss-shadow-herald.webp) |
 | ![The Backpack](docs/media/backpack.webp) | ![Choose your hero](docs/media/hero-select.webp) |
 
 ## Controls
