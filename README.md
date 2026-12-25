@@ -19,6 +19,7 @@ The whole game is one HTML file with no dependencies. Graphics are drawn on a ca
 - A short story with dialogue between levels
 - Fullscreen touch controls on phones, keyboard on desktop
 - English and Portuguese
+- Controller support, a pause menu and settings (music and effects volume, language, fullscreen, vibration, assist mode)
 - Installable on a phone and playable offline
 
 | | |
@@ -34,8 +35,10 @@ The whole game is one HTML file with no dependencies. Graphics are drawn on a ca
 | Jump | Space or ↑ | Jump |
 | Attack | X or K | Attack |
 | Power | C or J | Power |
-| Back to map | Esc | |
+| Pause (settings, back to map) | Esc or P | |
 | Music / language / fullscreen | M / L / F | Buttons above the game |
+
+Game controllers (Xbox, PlayStation, Steam Deck) work too: A jumps, B attacks, Y uses the power, triggers or bumpers run, Start pauses. Button hints switch to controller glyphs while a controller is in use.
 
 ## Run it locally
 
