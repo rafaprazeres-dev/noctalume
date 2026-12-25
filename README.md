@@ -14,6 +14,7 @@ Claude, by Anthropic, wrote all of the code, drew the art in code and composed t
 The whole game is one HTML file with no dependencies. Graphics are drawn on a canvas and the music is generated live with the Web Audio API.
 
 - 3 chapters, 13 levels and 3 bosses
+- Longer levels with two checkpoints, cracked walls that hide a Star Seed in every level, and high alcoves only Nox or Faísca can reach
 - Chapter 3 adds spitting plants, diving bats, spiked shell beetles and a dark level where you light lanterns to see
 - 3 playable heroes: Pipo, Nox and Faísca, each with their own power
 - The Backpack: 7 items with a live preview on the hero

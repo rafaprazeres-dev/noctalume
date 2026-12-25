@@ -124,7 +124,7 @@ const cv=document.getElementById('game'),cx=cv.getContext('2d');
 let sCap=matchMedia('(pointer:coarse)').matches?4:6;
 const wantScale=()=>{const w=cv.getBoundingClientRect().width||800;return Math.max(2,Math.min(sCap,Math.ceil(w*(window.devicePixelRatio||1)/W)))};
 let S=wantScale();cv.width=W*S;cv.height=H*S;
-const SOLID=new Set(['#','B','G','U','S','=','L','J','C','M']);
+const SOLID=new Set(['#','B','G','U','S','=','L','J','C','M','X']);
 const CHARS={
   pipo:{name:'Pipo',spd:2,run:3.1,jump:6.9,power:'Giro de cauda',desc:'derruba inimigos e freia a queda',cd:45,col:'#ffb066'},
   nox:{name:'Nox',spd:1.8,run:2.8,jump:7.3,power:'Pulso de lanterna',desc:'afasta sombras e revela plataformas',cd:120,col:'#ffcf8a'},
@@ -132,7 +132,7 @@ const CHARS={
 };
 const ORDER=['pipo','nox','faisca'];
 let sel=0,lvl=0,mapSel=0,COLS=220,flagX=0,cpX=100,banner=0;
-const freshSave=()=>({unlocked:0,best:Array(13).fill(0),done:Array(13).fill(false),owned:[],gear:{weapon:null,armor:null,amulet:null},wallet:0});
+const freshSave=()=>({unlocked:0,best:Array(13).fill(0),done:Array(13).fill(false),seeds:Array(13).fill(false),owned:[],gear:{weapon:null,armor:null,amulet:null},wallet:0});
 let title={sel:0,confirm:false,csel:0};
 let menu={sel:0,from:'title',row:0};
 let save={unlocked:0,best:Array(13).fill(0),done:Array(13).fill(false),owned:[],gear:{weapon:null,armor:null,amulet:null}};
@@ -166,6 +166,7 @@ const EN={
 'Bosque das Raízes':'Rootwood Grove','Cavernas de Cristal':'Crystal Caverns','Pântano dos Vaga-lumes':'Firefly Marsh','Copa das Árvores':'Treetop Canopy','Coração da Floresta':'Heart of the Forest',
 'Trilha de Cinzas':'Ash Trail','Minas da Mancha':'Blight Mines','Pico do Vento':'Windy Peak','Ninho da Mancha':'Blight Nest',
 'Rainha Mariposa':'Moth Queen','Mãe da Mancha':'Blight Mother',
+'Semente Estelar':'Star Seed','Sementes':'Seeds','Parede rachada!':'Cracked wall!','Segredo!':'Secret!','Semente Estelar encontrada!  +# orbes':'Star Seed found!  +# orbs','Semente Estelar encontrada':'Star Seed found','Semente Estelar escondida':'Star Seed hidden',
 'Runa das Ruínas':'Ruins Rune','Runa da Noite':'Night Rune','Runa da Torre':'Tower Rune',
 'Vale das Ruínas':'Valley of Ruins','Bosque sem Luz':'Lightless Wood','Torre Sombria':'Shadow Tower','Trono Sombrio':'Shadow Throne',
 'Arauto Sombrio':'Shadow Herald','A Torre Sombria':'The Shadow Tower',
@@ -335,8 +336,9 @@ const itemName=id=>(ITEMS.find(i=>i.id===id)||{}).name||'';
 function normSave(){const n=13;while(save.best.length<n)save.best.push(0);while(save.done.length<n)save.done.push(false);
   if(typeof save.wallet!=='number')save.wallet=save.best.reduce((a,b)=>a+(b|0),0);
   if(!Array.isArray(save.owned))save.owned=[];if(!save.gear)save.gear={weapon:null,armor:null,amulet:null};
-  if(!Array.isArray(save.seenTalk))save.seenTalk=[];while(save.seenTalk.length<13)save.seenTalk.push(false)}
-let lamps=[],grid,coins,enemies,parts,bumps,lightPl,pulses,movers,crumbles,springs,reveal=0,total=0,p,camX=0,camLook=0,hitStop=0,state='select',score=0,coinN=0,lives=3,frame=0,cp=3,best=0,msgT=0;
+  if(!Array.isArray(save.seenTalk))save.seenTalk=[];while(save.seenTalk.length<13)save.seenTalk.push(false);
+  if(!Array.isArray(save.seeds))save.seeds=[];while(save.seeds.length<13)save.seeds.push(false)}
+let seedO=null,cpList=[],xHint=false,seedMsg='',lamps=[],grid,coins,enemies,parts,bumps,lightPl,pulses,movers,crumbles,springs,reveal=0,total=0,p,camX=0,camLook=0,hitStop=0,state='select',score=0,coinN=0,lives=3,frame=0,cp=3,best=0,msgT=0;
 const ch=()=>CHARS[ORDER[sel]];
 
 /* ===== construtor de fases ===== */
@@ -360,6 +362,7 @@ function makeB(cols){
     bat:(x,row)=>enemies.push({k:'bat',x0:x*T,y0:row*T,x:x*T,y:row*T,w:14,h:10,vx:0,vy:0,st:'hang',t:Math.random()*100,alive:true,dead:0}),
     shell:(x,row=13)=>enemies.push({k:'shell',x:x*T,y:row*T-12,w:15,h:12,vx:-0.4,vy:0,alive:true,dead:0,ground:false,t:Math.floor(Math.random()*150)}),
     lamp:(x,row=13)=>lamps.push({x:x*T+8,y:row*T,lit:false,t:0}),
+    seed:(x,row)=>{seedO={x:x*T+8,y:row*T+8,got:false}},
     hop:(x,row=13)=>enemies.push({k:'hop',x:x*T,y:row*T-11,w:14,h:11,vx:0,vy:0,alive:true,dead:0,ground:false,t:Math.random()*60}),
     goo:(a,b,row=13)=>{for(let x=a;x<=b;x++)B.set(x,row,'M')}
   };
@@ -504,10 +507,54 @@ const LEVELS=[
    [[1,8,3],[21,8,3],[6,5,2],[17,5,2],[11,10,3]].forEach(([x,y,n])=>B.coins(x,y,n));
  }}
 ];
+/* ===== longer levels: a 130-column section is spliced in before each level's last stretch.
+   It holds a second checkpoint, a sealed room behind a cracked wall (with the level's Star Seed)
+   and a high alcove reached with Nox's hidden steps or Faísca's light trail. ===== */
+const EXT_N=130;
+function EXT(B,o,k){const N=EXT_N,air=k.air;
+  B.ground(o,o+19);B.ground(o+24,o+71);B.ground(o+110,o+N-1);
+  if(air){B.ground(o+81,o+86);[[89,12,4],[95,11,3],[100,12,3],[105,11,2]].forEach(([x,y,n])=>{B.plat(o+x,y,n);B.coins(o+x,y-1,n)})}else B.ground(o+81,o+105);
+  if(k.ceil)for(let x=o;x<o+N;x++){B.set(x,0,'#');B.set(x,1,'#')}
+  B.arc(o+20,o+23);if(!air)B.arc(o+106,o+109);
+  B.plat(o+8,9,4,'B');B.set(o+9,9,'G');B.set(o+11,9,'G');
+  B.plat(o+29,10,3);B.coins(o+29,9,3);
+  for(let x=o+44;x<=o+56;x++)B.set(x,9,'S');for(let y=10;y<=12;y++){B.set(o+44,y,'X');B.set(o+56,y,'S')}
+  B.plat(o+39,11,2);B.coins(o+45,8,11);B.coins(o+46,12,5);B.coins(o+47,11,3);B.seed(o+53,12);
+  B.mover(o+73,11,4,0);B.coins(o+73,9,7);
+  B.plat(o+84,10,2,'H');B.plat(o+87,7,2,'H');B.plat(o+90,4,4);B.coins(o+90,3,4);
+  B.plat(o+96,9,3,'B');B.set(o+97,9,'G');
+  if(!air){B.plat(o+114,9,3);B.coins(o+114,8,3)}
+  B.coins(o+60,11,3);B.coins(o+120,11,4);
+  k.e(B,o);
+}
+const W_=(B,o,xs)=>xs.forEach(x=>B.walker(o+x));
+const EXTS={
+  0:{cut:181,k:{e:(B,o)=>W_(B,o,[14,34,60,100,118])}},
+  1:{cut:185,k:{ceil:true,e:(B,o)=>{W_(B,o,[14,36,64,92,122]);B.fly(o+30,8);B.fly(o+98,7);B.spikes(o+33,2);B.spikes(o+66,2);B.spikes(o+116,2)}}},
+  2:{cut:176,k:{e:(B,o)=>{W_(B,o,[14,36,92,120]);B.fly(o+22,9);B.fly(o+76,8);B.fly(o+108,9);B.spring(o+64);B.plat(o+66,5,3);B.coins(o+66,4,3)}}},
+  3:{cut:183,k:{air:true,e:(B,o)=>{W_(B,o,[14,64,120]);B.fly(o+22,8);B.fly(o+76,7);B.fly(o+94,8);B.fly(o+108,9)}}},
+  5:{cut:180,wind:[[24,44,-0.1],[84,104,-0.11]],k:{e:(B,o)=>{W_(B,o,[14,36,64,120]);B.hop(o+30);B.hop(o+92);B.hop(o+116)}}},
+  6:{cut:174,drips:[30,66,100,122],k:{ceil:true,e:(B,o)=>{B.goo(o+26,o+34);B.goo(o+112,o+118);W_(B,o,[14,64,100]);B.hop(o+38);B.hop(o+92);B.hop(o+122);B.fly(o+76,7)}}},
+  7:{cut:178,wind:[[24,40,-0.09],[84,108,-0.1]],k:{air:true,e:(B,o)=>{B.hop(o+30);B.hop(o+64);B.hop(o+120);B.fly(o+22,7);B.fly(o+76,6);B.fly(o+96,7);B.fly(o+108,8)}}},
+  9:{cut:180,k:{e:(B,o)=>{B.shell(o+14);B.shell(o+64);B.shell(o+118);B.spit(o+30);B.spit(o+92);B.walker(o+100)}}},
+  10:{cut:182,k:{e:(B,o)=>{[4,30,62,86,114,126].forEach(x=>B.lamp(o+x));[[16,7],[38,6],[96,7],[120,6]].forEach(([x,r])=>B.bat(o+x,r));B.spit(o+66);B.shell(o+102)}}},
+  11:{cut:176,drips:[26,66,98,122],k:{ceil:true,e:(B,o)=>{B.shell(o+14);B.shell(o+64);B.shell(o+118);B.bat(o+34,5);B.bat(o+96,5);B.spit(o+102);B.spikes(o+116,2)}}}
+};
+for(const [i,e] of Object.entries(EXTS)){const L=LEVELS[i],orig=L.build,c0=L.cols,cut=e.cut,N=EXT_N;
+  L.cols=c0+N;L.goal+=N;L.cps=[L.cp,cut+62];
+  if(L.wind)L.wind=L.wind.map(([a,b,f])=>a>=cut?[a+N,b+N,f]:[a,b,f]).concat((e.wind||[]).map(([a,b,f])=>[cut+a,cut+b,f]));
+  if(L.drips)L.drips=L.drips.map(d=>d>=cut?d+N:d).concat((e.drips||[]).map(d=>cut+d));
+  L.build=function(){const B=makeB(c0);orig(B);
+    for(const r of grid)r.splice(cut,0,...Array(N).fill('.'));COLS=c0+N;
+    const sx=v=>v>=cut*T?v+N*T:v;
+    for(const c of coins)c.x=sx(c.x);for(const l of lamps)l.x=sx(l.x);
+    for(const m of movers){const d=sx(m.ax)-m.ax;m.ax+=d;m.x+=d;m.px+=d}
+    for(const en of enemies){const d=sx(en.x)-en.x;en.x+=d;if(en.x0!==undefined)en.x0+=d}
+    EXT(B,cut,e.k)}}
 function makeBoss(k){if(k==='herald')return{k,x:W/2-14,y:-60,w:28,h:38,hp:6,max:6,st:'intro',t:0,inv:0,phase:1,dead:0,casts:0,spot:1,alpha:1};return k==='slime'?{k,x:W/2-26,y:-90,w:52,h:34,hp:10,max:10,st:'intro',t:0,inv:0,vx:0,vy:0,phase:1,dead:0}:{k:'queen',x:W/2-20,y:-70,w:40,h:26,hp:8,max:8,st:'intro',t:0,inv:0,tx:W/2-20,phase:1,dead:0}}
 function build(){
-  lamps=[];const L=LEVELS[lvl];const B=makeB(L.cols);L.build(B);
-  flagX=L.boss?1e9:L.goal*T;cpX=L.boss?9999:L.cp;boss=L.boss?makeBoss(L.boss):null;shots=[];bshots=[];bwaves=[];
+  lamps=[];seedO=null;xHint=false;seedMsg='';breakX.said=0;const L=LEVELS[lvl];const B=makeB(L.cols);L.build(B);
+  flagX=L.boss?1e9:L.goal*T;cpList=L.boss?[]:(L.cps||[L.cp]);cpX=cpList[0]||9999;boss=L.boss?makeBoss(L.boss):null;shots=[];bshots=[];bwaves=[];
   total=coins.length;for(const r of grid)for(const c of r)if(c==='G')total++;
   parts=[];bumps=[];lightPl=[];pulses=[];crumbles=[];springs=[];reveal=0;
 }
@@ -558,13 +605,16 @@ function bump(t){
 }
 function sparks(x,y,n,k='spark'){for(let i=0;i<n;i++)parts.push({k,x,y,vx:(Math.random()-.5)*2.4,vy:-Math.random()*2.5,life:30})}
 function pop(x,y,txt){parts.push({k:'txt',x,y,vy:-0.6,life:40,txt})}
+function breakX(x,y,r){let n=0;const x0=Math.floor((x-r)/T),x1=Math.floor((x+r)/T),y0=Math.floor((y-r)/T),y1=Math.floor((y+r)/T);
+  for(let ty=Math.max(0,y0);ty<=Math.min(ROWS-1,y1);ty++)for(let tx=Math.max(0,x0);tx<=Math.min(COLS-1,x1);tx++)if(grid[ty][tx]==='X'){for(let yy=0;yy<ROWS;yy++)if(grid[yy][tx]==='X'&&yy!==ty){grid[yy][tx]='.';sparks(tx*T+8,yy*T+8,4)}grid[ty][tx]='.';n++;sparks(tx*T+8,ty*T+8,6);for(let i=0;i<5;i++)parts.push({k:'dark',x:tx*T+8,y:ty*T+8,vx:(Math.random()-.5)*3,vy:-Math.random()*2.5,life:26})}
+  if(n){sfx.stomp();shake=Math.max(shake,5);buzz(30);if(!breakX.said){breakX.said=1;pop(x-20,y-24,tr('Segredo!'))}}}
 function kill(e){e.alive=false;e.dead=0;score+=200;hitStop=Math.max(hitStop,3);buzz(12);pop(e.x,e.y-6,'+200')}
 
 function usePower(){
   const id=ORDER[sel];
   if(id==='pipo'){p.spin=24;p.cool=Math.round(CHARS.pipo.cd*cdMul());sfx.spin()}
   else if(id==='nox'){
-    p.cool=Math.round(CHARS.nox.cd*cdMul());reveal=360;pulses.push({x:p.x+6,y:p.y+6,r:4});sfx.pulse();
+    p.cool=Math.round(CHARS.nox.cd*cdMul());reveal=360;pulses.push({x:p.x+6,y:p.y+6,r:4});breakX(p.x+6,p.y+6,44);sfx.pulse();
     for(const e of enemies)if(e.alive&&Math.hypot(e.x+7-(p.x+6),e.y+6-(p.y+7))<64){kill(e);sfx.stomp()}
     if(boss&&Math.hypot(boss.x+20-(p.x+6),boss.y+13-(p.y+7))<80)hurtBoss(2);
   }else if(id==='faisca'){
@@ -876,7 +926,7 @@ function doAttack(){const w=gear('weapon');if(!w||p.atkCD>0)return;
   else{p.atk=12;p.atkCD=20;sfx.swing()}}
 function updAttack(){
   if(p.atkCD>0)p.atkCD--;
-  if(p.atk>0){p.atk--;const w=gear('weapon'),r=w==='sword'?26:16,hb={x:p.face>0?p.x+p.w-2:p.x-r+2,y:p.y-8,w:r,h:24};
+  if(p.atk>0){p.atk--;const w=gear('weapon'),r=w==='sword'?26:16,hb={x:p.face>0?p.x+p.w-2:p.x-r+2,y:p.y-8,w:r,h:24};breakX(hb.x+hb.w/2,hb.y+hb.h/2,Math.max(hb.w,hb.h)/2);
     for(const e of enemies)if(e.alive&&overlap(hb,e)){kill(e);sfx.stomp()}
     if(boss&&overlap(hb,boss))hurtBoss(w==='sword'?2:1)}
   for(const s of shots){s.vy+=0.05;s.x+=s.vx;s.y+=s.vy;s.life--;
@@ -1054,7 +1104,7 @@ function step(){
   if(!keys.jump&&!p.spring&&p.vy<-2.2)p.vy=-2.2;
   p.vy=Math.min(p.vy+0.35,6.5);
   if(p.vy>=0)p.spring=false;
-  if(p.spin>0){p.spin--;if(p.vy>0)p.vy*=0.8;if(frame%3===0)parts.push({k:'ember',x:p.x+6+(Math.random()-.5)*16,y:p.y+7+(Math.random()-.5)*12,vx:0,vy:-0.3,life:20})}
+  if(p.spin>0){breakX(p.x+6,p.y+7,18);p.spin--;if(p.vy>0)p.vy*=0.8;if(frame%3===0)parts.push({k:'ember',x:p.x+6+(Math.random()-.5)*16,y:p.y+7+(Math.random()-.5)*12,vx:0,vy:-0.3,life:20})}
   if(p.cool>0)p.cool--;
   if(pressed.power&&p.cool<=0)usePower();
   if(pressed.attack)doAttack();
@@ -1129,9 +1179,13 @@ function step(){
   if(boss)updBoss();
   updHaz();
   for(const b of bumps)b.t--;bumps=bumps.filter(b=>b.t>0);
-  if(p.x>cpX*T&&cp<cpX){cp=cpX;sfx.cp();pop(p.x-20,p.y-10,'Checkpoint')}
+  for(const c of cpList)if(p.x>c*T&&cp<c){cp=c;sfx.cp();pop(p.x-20,p.y-10,'Checkpoint')}
+  if(seedO&&!seedO.got&&Math.abs(p.x+6-seedO.x)<12&&Math.abs(p.y+7-seedO.y)<14){seedO.got=true;sfx.cp();sparks(seedO.x,seedO.y,18);hitStop=Math.max(hitStop,4);buzz(25);pop(seedO.x-30,seedO.y-18,tr('Semente Estelar'))}
+  if(ORDER[sel]==='faisca'&&keys.run&&(keys.right||keys.left)){const fx=keys.right?p.x+p.w+3:p.x-3;breakX(fx,p.y+7,2)}
+  if(!xHint){const tx=Math.floor((p.x+6)/T);for(let d=1;d<=4;d++){const c=tx+d*p.face;if(grid[11]&&grid[11][c]==='X'){xHint=true;pop(p.x-28,p.y-18,tr('Parede rachada!'));break}}}
   if(state==='play'&&p.x+p.w>=flagX){
     score+=1000;state='win';best=Math.max(best,score);sfx.win();
+    if(seedO&&seedO.got&&!save.seeds[lvl]){save.seeds[lvl]=true;save.wallet+=30;seedMsg='Semente Estelar encontrada!  +30 orbes'}
     save.done[lvl]=true;save.best[lvl]=Math.max(save.best[lvl]|0,coinN);save.wallet+=coinN;save.unlocked=Math.max(save.unlocked,Math.min(LEVELS.length-1,lvl+1));
     if(lvl+1<LEVELS.length)mapSel=lvl+1;writeSave();
   }
@@ -1302,6 +1356,10 @@ function drawTile(c,x,y,tx,ty){
       if(ty===13&&rnd(tx*7.3)<0.16)deco(x+8,y,tx);
     }
     if(!solid(tx,ty+1)&&ty<12){cx.fillStyle=s[1];cx.beginPath();cx.moveTo(x+3,y+T);cx.lineTo(x+7,y+T+4+rnd(tx)*5);cx.lineTo(x+10,y+T);cx.fill();if(TH.deco==='crystal'&&rnd(tx*2.7)<0.3){light(GL.violet,x+8,y+T+4,9,0.5);cx.fillStyle='#cfc3ff';cx.beginPath();cx.moveTo(x+6,y+T);cx.lineTo(x+8,y+T+7);cx.lineTo(x+10,y+T);cx.fill()}}
+  }else if(c==='X'){
+    const s=TH.stone;cx.fillStyle=s[0];cx.fillRect(x,y,T+0.5,T+0.5);cx.fillStyle=s[1];cx.fillRect(x,y,T,2);cx.fillStyle=s[2];cx.fillRect(x+T-2,y,2,T);
+    cx.strokeStyle=s[2];cx.lineWidth=1.3;cx.beginPath();cx.moveTo(x+3,y+2);cx.lineTo(x+7,y+7);cx.lineTo(x+5,y+11);cx.lineTo(x+9,y+15);cx.moveTo(x+7,y+7);cx.lineTo(x+12,y+5);cx.moveTo(x+5,y+11);cx.lineTo(x+1,y+12);cx.stroke();
+    cx.globalAlpha=0.35+0.3*Math.sin(frame*0.07+ty);cx.strokeStyle=TH.accent;cx.lineWidth=0.7;cx.stroke();cx.globalAlpha=1;
   }else if(c==='B'){
     cx.fillStyle='#2b1f1a';cx.fillRect(x,y+2,T+0.5,11);cx.fillStyle='#4a3428';cx.fillRect(x,y+3,T+0.5,2);
     cx.fillStyle='#1a120e';cx.fillRect(x+7,y+4,1,8);cx.fillStyle='#3a2a20';cx.beginPath();cx.ellipse(x+12,y+8,2,1.5,0,0,7);cx.fill();
@@ -1447,6 +1505,7 @@ function drawDark(){
   const pr=(sel===1?92:68)*(1+0.03*Math.sin(frame*0.1));hole(p.x+6-cam,p.y+6,pr);
   for(const l of lamps){const x=l.x-cam;if(x<-120||x>W+120)continue;if(l.lit)hole(x+5,l.y-16,Math.min(96,30+l.t*2));else hole(x+5,l.y-16,16,0.6)}
   for(const lp of lightPl)hole(lp.x+16-cam,lp.y,34,0.8);
+  if(seedO&&!seedO.got)hole(seedO.x-cam,seedO.y,24,0.85);
   for(const u of pulses)hole(u.x-cam,u.y,u.r+20,1-u.r/80);
   for(const c of coins){const x=c.x-cam;if(x>-10&&x<W+10)hole(x+4,c.y+5,9,0.6)}
   for(const s of shots)hole(s.x-cam,s.y,14,0.8);
@@ -1561,12 +1620,13 @@ function drawGoals(){
     const cy=py-24+Math.sin(frame*0.05)*3;cx.fillStyle=win?'#ffe1b8':'#c9fbff';
     cx.beginPath();cx.moveTo(fx+9,cy-8);cx.lineTo(fx+14,cy);cx.lineTo(fx+9,cy+8);cx.lineTo(fx+4,cy);cx.fill();
   }
-  const kx=cpX*T-cam;let gy=13;for(let r=3;r<ROWS;r++)if(solid(cpX,r)){gy=r;break}
+  for(const cpX of cpList){const kx=cpX*T-cam;let gy=13;for(let r=3;r<ROWS;r++)if(solid(cpX,r)){gy=r;break}
   if(kx>-30&&kx<W+30){
     const by=gy*T;cx.fillStyle='#0b1f27';cx.fillRect(kx+7,by-44,2,44);cx.fillRect(kx+7,by-44,7,1.5);
     const on=cp>=cpX;if(on)light(GL.warm,kx+14,by-36,22,0.7+0.15*Math.sin(frame*0.1));
     cx.fillStyle=on?'#ffcf8a':'#29485a';cx.fillRect(kx+11.5,by-41,5,7);cx.fillStyle='#0b1f27';cx.fillRect(kx+11,by-42,6,1.5);
-  }
+  }}
+  if(seedO){const sx=seedO.x-cam;if(sx>-20&&sx<W+20&&!seedO.got)seedIcon(sx,seedO.y+Math.sin(frame*0.08)*2,1.5,save.seeds[lvl]?0.45:1)}
 }
 function autoPause(){if(state==='play'){state='pause';menu.sel=0;dropAll()}}
 /* Controller glyphs: hints are written with action words; with a controller in use they become buttons. */
@@ -1599,6 +1659,7 @@ function hud(){
   txt('Pontos',12,9,'#8fc9d6',8);txt(String(score).padStart(6,'0'),12,19,'#e8fbff',11);
   light(GL.cyan,W/2-18,19,10,0.9);ell(W/2-18,19,2.6,2.6,'#e9feff');
   txt(coinN+' / '+total,W/2-10,13,'#e8fbff',11);
+  if(seedO)seedIcon(W/2+50,19,0.9,seedO.got||save.seeds[lvl]?1:0.25);
   txt('Vidas',W-62,9,'#8fc9d6',8);
   for(let i=0;i<lives;i++){light(GL.warm,W-58+i*13,25,8,0.8);ell(W-58+i*13,25,2.6,2.6,'#ffd7a8')}
   const C=ch(),ready=p.cool<=0;
@@ -1718,13 +1779,15 @@ function selectScreen(){
   txt(C.desc,W/2,197,'#9fd3de',9,500,'center');
   txt('← → trocar  ·  Pular para continuar  ·  Poder: ver a história',W/2,220,'#ffd2a0',9,700,'center');
 }
+function seedIcon(x,y,s,a){light(GL.warm,x,y,11*s,0.85*a);cx.globalAlpha=a;cx.fillStyle='#ffe7a0';cx.beginPath();cx.moveTo(x,y-5*s);cx.quadraticCurveTo(x+s,y-s,x+5*s,y);cx.quadraticCurveTo(x+s,y+s,x,y+5*s);cx.quadraticCurveTo(x-s,y+s,x-5*s,y);cx.quadraticCurveTo(x-s,y-s,x,y-5*s);cx.fill();cx.fillStyle='#fffaf0';cx.beginPath();cx.arc(x,y,1.2*s,0,7);cx.fill();cx.globalAlpha=1}
+const SEEDN=Object.keys(EXTS).length;
 function lockIcon(x,y){cx.strokeStyle='#7f98a3';cx.lineWidth=1.4;cx.beginPath();cx.arc(x,y-2,3,Math.PI,0);cx.stroke();cx.fillStyle='#7f98a3';cx.fillRect(x-4,y-2,8,6)}
 function mapScreen(){
   cx.fillStyle='rgba(3,12,18,0.55)';cx.fillRect(0,0,W,H);
   drawLogo(W/2,6,0.8);
   txt('‹ Heróis',10,10,'#9fd3de',9,700);
   txt('Mochila ›',W-10,10,'#ffd2a0',9,700,'right');
-  txt('Runas',10,25,'#9fd3de',8,700);for(let j=0,i=0;i<9;i++){if(!RUNES[i])continue;const on=save.done[i],rx=44+j*11,ry=30;j++;if(on)light(GL.cyan,rx,ry,7,0.8);cx.fillStyle=on?'#c9fbff':'#2c4a54';cx.beginPath();cx.moveTo(rx,ry-4.5);cx.lineTo(rx+3.5,ry);cx.lineTo(rx,ry+4.5);cx.lineTo(rx-3.5,ry);cx.fill()}
+  txt('Runas',10,25,'#9fd3de',8,700);{const sn=save.seeds.filter(Boolean).length;txt(tr('Sementes'),10,37,'#ffe7a0',8,700);seedIcon(54,42,0.7,1);txt(sn+'/'+SEEDN,60,37,'#ffe7a0',8,700)}for(let j=0,i=0;i<LEVELS.length;i++){if(!RUNES[i])continue;const on=save.done[i],rx=44+j*11,ry=30;j++;if(on)light(GL.cyan,rx,ry,7,0.8);cx.fillStyle=on?'#c9fbff':'#2c4a54';cx.beginPath();cx.moveTo(rx,ry-4.5);cx.lineTo(rx+3.5,ry);cx.lineTo(rx,ry+4.5);cx.lineTo(rx-3.5,ry);cx.fill()}
   {const ox=W-10-txtW(String(save.wallet),9)-7;light(GL.cyan,ox,30,7,0.8);ell(ox,30,2.2,2.2,'#effeff')}txt(String(save.wallet),W-10,25,'#e8fbff',9,700,'right');
   const [c0,c1]=CHAP[chapOf(mapSel)];
   cx.textAlign='center';cx.textBaseline='top';cx.font='400 11px Marcellus, serif';cx.fillStyle='#c9e6ee';cx.fillText(tr(CHAP_NAMES[chapOf(mapSel)]),W/2,44);cx.textAlign='left';
@@ -1738,6 +1801,7 @@ function mapScreen(){
   NODES.forEach((n,i)=>{if(i<c0||i>=c1)return;
     const open=i<=save.unlocked,th=THEMES[LEVELS[i].theme],on=i===mapSel;
     if(open)light(GL[th.glow],n.x,n.y,on?30:20,on?0.9:0.55);
+    if(save.seeds[i])seedIcon(n.x-12,n.y-11,0.7,1);
     cx.fillStyle=open?th.stone[0]:'#0d1a20';cx.beginPath();cx.arc(n.x,n.y,11,0,7);cx.fill();
     cx.strokeStyle=on?'#fff4e6':open?th.accent:'#2c3f47';cx.lineWidth=on?2:1.2;cx.beginPath();cx.arc(n.x,n.y,11,0,7);cx.stroke();
     if(open){if(LEVELS[i].boss){cx.fillStyle='#ffd8ee';cx.beginPath();cx.moveTo(n.x-6,n.y+4);cx.lineTo(n.x-6,n.y-3);cx.lineTo(n.x-3,n.y);cx.lineTo(n.x,n.y-5);cx.lineTo(n.x+3,n.y);cx.lineTo(n.x+6,n.y-3);cx.lineTo(n.x+6,n.y+4);cx.fill()}else txt(String(lnum(i)),n.x,n.y-6,'#fff4e6',11,700,'center');if(save.done[i])ell(n.x+9,n.y-9,3,3,'#ffcf8a')}else lockIcon(n.x,n.y);
@@ -1746,7 +1810,7 @@ function mapScreen(){
   const L=LEVELS[mapSel];
   const g=cx.createLinearGradient(0,H-58,0,H);g.addColorStop(0,'rgba(3,14,20,0)');g.addColorStop(0.4,'rgba(3,14,20,.85)');g.addColorStop(1,'rgba(3,14,20,.9)');cx.fillStyle=g;cx.fillRect(0,H-58,W,58);
   cx.textAlign='center';cx.textBaseline='top';cx.font='400 17px Marcellus, serif';cx.fillStyle='#f2fbff';cx.fillText(tr((L.boss?'Chefão · ':'Fase '+lnum(mapSel)+' · ')+L.name),W/2,H-50);cx.textAlign='left';
-  const info=save.done[mapSel]?tr('Concluída')+' · '+tr('recorde de orbes: '+save.best[mapSel]):'Ainda não concluída';
+  const info=(save.done[mapSel]?tr('Concluída')+' · '+tr('recorde de orbes: '+save.best[mapSel]):tr('Ainda não concluída'))+(EXTS[mapSel]?'  ·  '+tr(save.seeds[mapSel]?'Semente Estelar encontrada':'Semente Estelar escondida'):'');
   txt(info,W/2,H-30,save.done[mapSel]?'#ffcf8a':'#9fd3de',9,600,'center');
   txt('← → escolher  ·  Pular entrar  ·  Poder: mochila  ·  Atacar: voltar',W/2,H-16,'#ffd2a0',8,700,'center');
 }
@@ -1892,7 +1956,7 @@ function draw(){
   if(state==='pause'){pauseScreen();return}
   if(state==='settings'){settingsScreen();return}
   if(state==='over')panel([['Fim de jogo',24,'#ffd2a0','400 24px Marcellus'],['',8],['Pontos: '+score+'   Orbes: '+coinN+' / '+total,10],['Pular para voltar ao mapa',10,'#9fd3de']]);
-  if(state==='win')panel(LEVELS[lvl].boss?[[{slime:'A Mãe da Mancha caiu',herald:'O Arauto foi derrotado'}[LEVELS[lvl].boss]||'A Rainha foi libertada',22,{slime:'#e8b8ff',herald:'#ffc0c8'}[LEVELS[lvl].boss]||'#ffd8ee','400 22px Marcellus'],['',8],[(({slime:'As montanhas respiram de novo!  +',herald:'A torre brilha até o mar!  +'}[LEVELS[lvl].boss])||'A floresta inteira está acesa!  +')+(coinN+50)+' orbes',10],['Pular para o mapa',10,'#ffd2a0']]:[[tr(RUNES[lvl])+(LANG==='en'?' awakened':' despertada'),20,'#c9fbff','400 20px Marcellus'],['',8],['Os poderes dos irmãos recarregam mais rápido  ·  +'+coinN+' orbes',10],[lvl+1<LEVELS.length?'Nova fase liberada · Pular para o mapa':'Pular para o mapa',10,'#ffd2a0']]);
+  if(state==='win')panel(LEVELS[lvl].boss?[[{slime:'A Mãe da Mancha caiu',herald:'O Arauto foi derrotado'}[LEVELS[lvl].boss]||'A Rainha foi libertada',22,{slime:'#e8b8ff',herald:'#ffc0c8'}[LEVELS[lvl].boss]||'#ffd8ee','400 22px Marcellus'],['',8],[(({slime:'As montanhas respiram de novo!  +',herald:'A torre brilha até o mar!  +'}[LEVELS[lvl].boss])||'A floresta inteira está acesa!  +')+(coinN+50)+' orbes',10],['Pular para o mapa',10,'#ffd2a0']]:[[tr(RUNES[lvl])+(LANG==='en'?' awakened':' despertada'),20,'#c9fbff','400 20px Marcellus'],['',8],['Os poderes dos irmãos recarregam mais rápido  ·  +'+coinN+' orbes',10],...(seedMsg?[[seedMsg,10,'#ffe7a0']]:[]),[lvl+1<LEVELS.length?'Nova fase liberada · Pular para o mapa':'Pular para o mapa',10,'#ffd2a0']]);
 }
 
 let last=performance.now(),acc=0;
